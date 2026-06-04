@@ -1,0 +1,56 @@
+{
+  "name": "@pet-ai/backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "宠物医生 AI 医助 - 后端 API 服务 (Express + TypeScript)",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/*.ts\"",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:reset": "prisma migrate reset",
+    "prisma:studio": "prisma studio",
+    "db:seed": "tsx prisma/seed.ts",
+    "ai:smoke": "tsx src/scripts/ai-smoke.ts",
+    "t07:smoke": "tsx src/scripts/t07-smoke.ts",
+    "t08:smoke": "tsx src/scripts/t08-smoke.ts",
+    "t09:smoke": "tsx src/scripts/t09-smoke.ts",
+    "t10:smoke": "tsx src/scripts/t10-smoke.ts",
+    "t17:smoke": "tsx src/scripts/t17-smoke.ts",
+    "test": "npm run ai:smoke && npm run t07:smoke && npm run t08:smoke && npm run t09:smoke && npm run t10:smoke && npm run t17:smoke"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.18.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.10.0",
+    "multer": "^2.1.1"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/morgan": "^1.9.9",
+    "@types/multer": "^2.1.0",
+    "@types/node": "^20.14.10",
+    "@typescript-eslint/eslint-plugin": "^7.16.0",
+    "@typescript-eslint/parser": "^7.16.0",
+    "eslint": "^8.57.0",
+    "prisma": "^5.18.0",
+    "tsx": "^4.16.2",
+    "typescript": "^5.5.3"
+  }
+}

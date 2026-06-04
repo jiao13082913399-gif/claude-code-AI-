@@ -1,0 +1,480 @@
+// 宠物医生 AI 医助 — Prisma Schema (T01 第一版数据模型)
+//
+// 设计说明：
+// - 本地 MVP 默认使用 SQLite (provider=sqlite)。SQLite 不支持 Prisma 原生 enum，
+//   因此所有“枚举”字段统一用 String 存储，取值约束集中在 backend/src/constants/enums.ts，
+//   并在每个字段后用注释标注允许值，迁移到 PostgreSQL 时可平滑替换为原生 enum。
+// - 列名保持 snake_case（@map / @@map），Prisma Client 字段用 camelCase。
+// - 所有业务表保留 created_at / updated_at；需要软删除的表使用 deleted_at（不物理删除）。
+// - 必要索引覆盖 user_id / recording_id / store_id / status / created_at。
+// - content_json / requirement_json / before_data / after_data 等结构化字段：SQLite 连接器
+//   不支持 Prisma Json 类型，故统一用 String 存储“序列化后的 JSON 字符串”（写入前 JSON.stringify，
+//   读取后 JSON.parse）。迁移到 PostgreSQL 时可替换为原生 Json 类型。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // 切换 PostgreSQL：改为 provider = "postgresql"，并在 .env 调整 DATABASE_URL。
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// 1. users 用户
+// ============================================================
+model User {
+  id             String    @id @default(cuid())
+  username       String    @unique
+  passwordHash   String    @map("password_hash")
+  phone          String?   @unique
+  nickname       String?
+  avatar         String?
+  role           String    @default("doctor") // doctor | director | admin
+  position       String?
+  city           String?
+  currentStoreId String?   @map("current_store_id")
+  isDirector     Boolean   @default(false) @map("is_director")
+  status         String    @default("active") // active | disabled
+  privacyConsentAt DateTime? @map("privacy_consent_at") // 首次登录录音/隐私授权确认时间，null 表示未确认
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  lastLoginAt    DateTime? @map("last_login_at")
+
+  currentStore       Store?                    @relation("UserCurrentStore", fields: [currentStoreId], references: [id])
+  authBindings       UserAuthBinding[]
+  storeRelations     UserStoreRelation[]
+  memories           Memory[]
+  memorySuggestions  MemoryUpdateSuggestion[]
+  recordings         Recording[]
+  generationResults  GenerationResult[]
+  generationFeedback GenerationFeedback[]
+  todos              Todo[]
+  customToolReqs     CustomToolRequirement[]
+  customToolConvs    CustomToolConversation[]
+  projects           Project[]
+  resources          Resource[]
+  auditLogs          AuditLog[]
+  aiCallLogs         AiCallLog[]
+
+  @@index([currentStoreId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+// ============================================================
+// 2. user_auth_bindings 第三方/登录方式绑定
+// ============================================================
+model UserAuthBinding {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  provider   String // password | wechat | dingtalk | feishu
+  openId     String?  @map("open_id")
+  unionId    String?  @map("union_id")
+  credential String? // 预留：第三方凭证/附加信息
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, openId])
+  @@index([userId])
+  @@map("user_auth_bindings")
+}
+
+// ============================================================
+// 3. stores 门店
+// ============================================================
+model Store {
+  id        String   @id @default(cuid())
+  name      String
+  code      String?  @unique
+  city      String?
+  address   String?
+  phone     String?
+  status    String   @default("active") // active | disabled
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  currentUsers   User[]              @relation("UserCurrentStore")
+  storeRelations UserStoreRelation[]
+  recordings     Recording[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("stores")
+}
+
+// ============================================================
+// 4. user_store_relations 用户-门店关系 (一人多店)
+// ============================================================
+model UserStoreRelation {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  storeId   String   @map("store_id")
+  role      String? // 该门店内角色，预留
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storeId])
+  @@index([userId])
+  @@index([storeId])
+  @@map("user_store_relations")
+}
+
+// ============================================================
+// 5. memories 记忆库 (用户/门店级长期记忆)
+// ============================================================
+model Memory {
+  id        String    @id @default(cuid())
+  userId    String?   @map("user_id")
+  storeId   String?   @map("store_id")
+  scope     String    @default("user") // user | store | global
+  key       String?
+  title     String?
+  content   String // 记忆正文 (可为结构化文本)
+  source    String? // 来源说明，如 recording:xxx / manual
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  user        User?                    @relation(fields: [userId], references: [id])
+  suggestions MemoryUpdateSuggestion[]
+
+  @@index([userId])
+  @@index([storeId])
+  @@index([createdAt])
+  @@map("memories")
+}
+
+// ============================================================
+// 6. memory_update_suggestions 记忆更新建议
+// ============================================================
+model MemoryUpdateSuggestion {
+  id               String   @id @default(cuid())
+  memoryId         String?  @map("memory_id")
+  userId           String   @map("user_id")
+  recordingId      String?  @map("recording_id")
+  suggestedContent String   @map("suggested_content")
+  reason           String?
+  status           String   @default("pending") // pending | accepted | rejected
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  memory    Memory?    @relation(fields: [memoryId], references: [id])
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recording Recording? @relation(fields: [recordingId], references: [id])
+
+  @@index([userId])
+  @@index([recordingId])
+  @@index([memoryId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("memory_update_suggestions")
+}
+
+// ============================================================
+// 7. recordings 录音/上传音频
+// ============================================================
+model Recording {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  storeId          String?   @map("store_id")
+  audioUrl         String    @map("audio_url") // 受控访问 URL，不可公开永久访问
+  audioFormat      String?   @map("audio_format") // mp3 | wav | m4a ...
+  audioDuration    Int?      @map("audio_duration") // 时长(秒)
+  uploadType       String    @default("record") @map("upload_type") // record | upload
+  transcriptText   String?   @map("transcript_text")
+  aiDetectedScene  String?   @map("ai_detected_scene") // AI 识别场景
+  processingStatus String    @default("uploading") @map("processing_status") // uploading|uploaded|transcribing|generating|completed|failed
+  petOwnerName     String?   @map("pet_owner_name")
+  petName          String?   @map("pet_name")
+  errorMessage     String?   @map("error_message")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  user              User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store             Store?                   @relation(fields: [storeId], references: [id])
+  generationResults GenerationResult[]
+  todos             Todo[]
+  memorySuggestions MemoryUpdateSuggestion[]
+  aiCallLogs        AiCallLog[]
+
+  @@index([userId])
+  @@index([storeId])
+  @@index([processingStatus])
+  @@index([createdAt])
+  @@map("recordings")
+}
+
+// ============================================================
+// 8. generation_results AI 生成结果 (多模块)
+// ============================================================
+model GenerationResult {
+  id                 String    @id @default(cuid())
+  recordingId        String    @map("recording_id")
+  userId             String    @map("user_id")
+  resultType         String    @map("result_type") // summary|medical_record|communication_review|customer_profile|upsell_opportunities|smart_followup|medical_risk_control|team_knowledge
+  title              String?
+  contentJson        String?   @map("content_json") // 序列化 JSON 字符串
+  contentText        String?   @map("content_text")
+  moduleStatus       String    @default("pending") @map("module_status") // pending|generating|completed|failed|regenerated
+  status             String    @default("draft") // draft|saved|adopted|rejected|regenerated|confirmed
+  isDefaultGenerated Boolean   @default(false) @map("is_default_generated")
+  version            Int       @default(1)
+  confirmedByUser    Boolean   @default(false) @map("confirmed_by_user")
+  confirmedAt        DateTime? @map("confirmed_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  deletedAt          DateTime? @map("deleted_at")
+
+  recording  Recording            @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feedback   GenerationFeedback[]
+  todos      Todo[]
+  aiCallLogs AiCallLog[]
+
+  @@index([recordingId])
+  @@index([userId])
+  @@index([resultType])
+  @@index([status])
+  @@index([createdAt])
+  @@map("generation_results")
+}
+
+// ============================================================
+// 9. generation_feedback 采纳/拒绝/重新生成反馈
+// ============================================================
+model GenerationFeedback {
+  id                 String   @id @default(cuid())
+  generationResultId String   @map("generation_result_id")
+  userId             String   @map("user_id")
+  action             String // adopt | reject | regenerate
+  reason             String?
+  customReason       String?  @map("custom_reason")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  generationResult GenerationResult @relation(fields: [generationResultId], references: [id], onDelete: Cascade)
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([generationResultId])
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("generation_feedback")
+}
+
+// ============================================================
+// 10. todos 智能回访待办
+// ============================================================
+model Todo {
+  id                 String    @id @default(cuid())
+  userId             String    @map("user_id")
+  recordingId        String?   @map("recording_id")
+  generationResultId String?   @map("generation_result_id")
+  title              String
+  description        String?
+  petOwnerName       String?   @map("pet_owner_name")
+  petName            String?   @map("pet_name")
+  dueTime            DateTime? @map("due_time")
+  status             String    @default("pending") // pending | completed | cancelled
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recording        Recording?        @relation(fields: [recordingId], references: [id])
+  generationResult GenerationResult? @relation(fields: [generationResultId], references: [id])
+
+  @@index([userId])
+  @@index([recordingId])
+  @@index([generationResultId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("todos")
+}
+
+// ============================================================
+// 11. custom_tool_requirements 自定义工具需求
+// ============================================================
+model CustomToolRequirement {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  storeId         String?  @map("store_id")
+  title           String
+  description     String?
+  requirementJson String?  @map("requirement_json") // 序列化 JSON 字符串
+  status          String   @default("draft") // draft | generated | archived
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([storeId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("custom_tool_requirements")
+}
+
+// ============================================================
+// 11b. custom_tool_conversations 自建工具需求澄清对话 (T17)
+// ============================================================
+// 用户描述想要的工具，AI 逐步追问、用户补充回答的多轮对话。
+// messages_json 存序列化后的消息数组（{role, content, sectionKey?, createdAt}）。
+// 收集完毕后据此生成结构化需求文档（写入 custom_tool_requirements）。
+model CustomToolConversation {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  title         String?
+  messagesJson  String   @default("[]") @map("messages_json") // 序列化 JSON 字符串（消息数组）
+  status        String   @default("active") // active | completed
+  requirementId String?  @map("requirement_id") // 生成后关联的需求文档 id
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("custom_tool_conversations")
+}
+
+// ============================================================
+// 12. projects 项目/工作集
+// ============================================================
+model Project {
+  id          String    @id @default(cuid())
+  userId      String    @map("user_id")
+  storeId     String?   @map("store_id")
+  name        String
+  description String?
+  status      String    @default("active") // active | archived
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items ProjectItem[]
+
+  @@index([userId])
+  @@index([storeId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("projects")
+}
+
+// ============================================================
+// 13. project_items 项目条目
+// ============================================================
+model ProjectItem {
+  id                 String   @id @default(cuid())
+  projectId          String   @map("project_id")
+  itemType           String   @map("item_type") // recording | generation_result | resource | note
+  recordingId        String?  @map("recording_id")
+  generationResultId String?  @map("generation_result_id")
+  resourceId         String?  @map("resource_id")
+  title              String?
+  sortOrder          Int      @default(0) @map("sort_order")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  resource Resource? @relation(fields: [resourceId], references: [id])
+
+  @@index([projectId])
+  @@index([recordingId])
+  @@index([generationResultId])
+  @@index([resourceId])
+  @@index([createdAt])
+  @@map("project_items")
+}
+
+// ============================================================
+// 14. resources 资源库 (文件/链接/笔记)
+// ============================================================
+model Resource {
+  id        String    @id @default(cuid())
+  userId    String?   @map("user_id")
+  storeId   String?   @map("store_id")
+  type      String    @default("note") // file | link | note
+  title     String
+  url       String?
+  content   String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  user         User?         @relation(fields: [userId], references: [id])
+  projectItems ProjectItem[]
+
+  @@index([userId])
+  @@index([storeId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("resources")
+}
+
+// ============================================================
+// 15. audit_logs 审计日志 (软删除/敏感操作留痕)
+// ============================================================
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  action     String // create | update | delete | restore | login ...
+  targetType String   @map("target_type") // recording | generation_result | ...
+  targetId   String?  @map("target_id")
+  beforeData String?  @map("before_data") // 序列化 JSON 字符串
+  afterData  String?  @map("after_data") // 序列化 JSON 字符串
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([targetType])
+  @@index([targetId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================
+// 16. ai_call_logs AI 调用日志 (转写/生成的成本与延迟)
+// ============================================================
+model AiCallLog {
+  id                 String   @id @default(cuid())
+  userId             String?  @map("user_id")
+  recordingId        String?  @map("recording_id")
+  generationResultId String?  @map("generation_result_id")
+  callType           String   @map("call_type") // transcription | generation
+  provider           String // mock | deepseek | qwen | aliyun ...
+  modelName          String   @map("model_name")
+  promptVersion      String?  @map("prompt_version")
+  inputTokens        Int?     @map("input_tokens")
+  outputTokens       Int?     @map("output_tokens")
+  latencyMs          Int?     @map("latency_ms")
+  status             String   @default("success") // success | failed
+  errorMessage       String?  @map("error_message")
+  estimatedCost      Float?   @map("estimated_cost")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  user             User?             @relation(fields: [userId], references: [id])
+  recording        Recording?        @relation(fields: [recordingId], references: [id])
+  generationResult GenerationResult? @relation(fields: [generationResultId], references: [id])
+
+  @@index([userId])
+  @@index([recordingId])
+  @@index([generationResultId])
+  @@index([callType])
+  @@index([status])
+  @@index([createdAt])
+  @@map("ai_call_logs")
+}

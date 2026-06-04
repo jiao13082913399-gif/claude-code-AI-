@@ -1,0 +1,36 @@
+{
+  "name": "pet-ai-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "宠物医生 AI 医助 - MVP 第一阶段 (Web H5 + 微信小程序适配预留)",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace backend",
+    "dev:frontend": "npm run dev:h5 --workspace frontend",
+    "build:backend": "npm run build --workspace backend",
+    "build:frontend:h5": "npm run build:h5 --workspace frontend",
+    "build:frontend:mp": "npm run build:mp-weixin --workspace frontend",
+    "typecheck": "npm run typecheck --workspace frontend",
+    "check": "npm run typecheck --workspace frontend && npm run build:frontend:h5 && npm run build:frontend:mp",
+    "lint": "npm run lint --workspaces --if-present",
+    "format": "prettier --write \"**/*.{ts,vue,js,json,md}\"",
+    "test": "npm run test --workspace backend",
+    "test:e2e": "bash scripts/e2e-smoke.sh"
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3"
+  },
+  "overrides": {
+    "@intlify/core-base": "9.14.5",
+    "@intlify/shared": "9.14.5",
+    "@intlify/vue-devtools": "9.14.5",
+    "express": "^4.22.2",
+    "jpeg-js": "^0.4.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,89 @@
+/* =============================================================
+ * 设计令牌（Design Tokens）· T25
+ * 单一事实来源：全站颜色 / 圆角 / 阴影 / 间距 / 字号在此定义一次，
+ * 各页面与组件只引用 var(--xxx)，切勿写死色值。
+ *
+ * 当前激活：Theme A · Refined Blue（蓝白·克制）。
+ * 未来调整：①微调 A 直接改下方 page{} 内的值；②整套切换 B/C，
+ * 把对应注释块的值替换进 page{} 即可（无需逐页改动）。
+ *
+ * 跨端：变量挂在 page{} 选择器上，H5 与微信小程序的页面根都会向下继承。
+ * ============================================================= */
+
+page {
+  /* ---------- 品牌色 ---------- */
+  --brand: #2563eb;          /* 主色：按钮 / 链接 / 选中态 */
+  --brand-strong: #1d4ed8;   /* 主色加深：hover / 按下 */
+  --brand-weak: #eff4ff;     /* 主色弱化底：选中底 / chip 底 */
+  --accent: #2563eb;         /* 强调色（A 与主色同源） */
+
+  /* ---------- 背景与表面 ---------- */
+  --bg: #f4f6fb;             /* 页面背景 */
+  --surface: #ffffff;        /* 卡片 / 面板表面 */
+  --surface-2: #f7f9fc;      /* 次级表面：hover / 空态底 / 头像底 */
+  --scrim: rgba(15, 23, 42, 0.45); /* 遮罩 */
+  --login-bg: linear-gradient(160deg, #1f2733 0%, #2b3645 100%); /* 登录页背景 */
+
+  /* ---------- 文字 ---------- */
+  --text: #1f2937;           /* 主文本 */
+  --text-muted: #6b7280;     /* 次要文本 */
+  --text-faint: #9ca3af;     /* 占位 / 极弱文本 */
+  --text-inverse: #ffffff;   /* 深底反白 */
+
+  /* ---------- 边框 ---------- */
+  --border: #e7eaf0;         /* 常规边框 / 分隔线 */
+  --border-strong: #d5dae2;  /* 输入框等较实边框 */
+
+  /* ---------- 状态色（含弱底） ---------- */
+  --ok: #16a34a;        --ok-bg: #eafaf0;
+  --warn: #d97706;      --warn-bg: #fff7ed;
+  --danger: #dc2626;    --danger-bg: #fef2f2;
+  --info: #2563eb;      --info-bg: #eff4ff;
+  --wechat: #07c160;    /* 微信品牌绿（仅微信登录按钮） */
+
+  /* ---------- 圆角 ---------- */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* ---------- 阴影 ---------- */
+  --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.06);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.06);
+  --shadow-pop: 0 10px 30px rgba(16, 24, 40, 0.18);
+
+  /* ---------- 间距 ---------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  /* ---------- 字号 ---------- */
+  --fs-sm: 12px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+}
+
+/* =============================================================
+ * 备选主题（暂未激活）——日后整套切换时，把对应值替换进上方 page{}。
+ *
+ * Theme B · Warm Care（青绿 + 暖琥珀 · 大圆角 · 友好医疗）
+ *   --brand:#0d9488; --brand-strong:#0f766e; --brand-weak:#e7f5f2; --accent:#f59e0b;
+ *   --bg:#f6f8f7; --surface:#ffffff; --surface-2:#f1f6f4;
+ *   --text:#163029; --text-muted:#5c7771; --text-faint:#9bb0aa;
+ *   --border:#e0ece8; --border-strong:#cfe0db;
+ *   --ok:#15a06b; --ok-bg:#e6f7ef; --warn:#e08600; --warn-bg:#fff5e6;
+ *   --radius-sm:12px; --radius:16px; --radius-lg:22px;
+ *
+ * Theme C · Pro Indigo（靛蓝 + 青 · 小圆角 · 专业 SaaS）
+ *   --brand:#4f46e5; --brand-strong:#4338ca; --brand-weak:#eef0fe; --accent:#06b6d4;
+ *   --bg:#f3f4f8; --surface:#ffffff; --surface-2:#f6f7fb;
+ *   --text:#111827; --text-muted:#646b7d; --text-faint:#9aa0b0;
+ *   --border:#e6e8f0; --border-strong:#d8dbe8;
+ *   --ok:#0ea15a; --ok-bg:#e8f8f0; --warn:#d4760a; --warn-bg:#fdf4e7;
+ *   --radius-sm:8px; --radius:10px; --radius-lg:12px; --radius-pill:8px;
+ * ============================================================= */

@@ -1,0 +1,102 @@
+/* =============================================================
+ * 通用组件样式（薄层）· T25
+ * 全部引用 tokens.css 的 var(--xxx)；各页面/面板逐步采用 .ui-* 类，
+ * 替换散落的硬编码样式，保证全站一致、改令牌即全站生效。
+ * 这些是全局类（经 App.vue 注入），H5 与小程序均可在任意组件模板中使用。
+ * ============================================================= */
+
+/* ---------- 卡片 ---------- */
+.ui-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.ui-card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+.ui-card-title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+.ui-card-bd {
+  padding: var(--sp-4) var(--sp-5);
+}
+
+/* ---------- 按钮 ---------- */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 9px 16px;
+  font-size: var(--fs-base);
+  line-height: 1.4;
+  cursor: pointer;
+}
+.ui-btn::after { border: none; } /* 抹平小程序 button 默认边框 */
+.ui-btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--text-inverse);
+}
+.ui-btn.primary:active { background: var(--brand-strong); border-color: var(--brand-strong); }
+.ui-btn.ghost { background: var(--surface); color: var(--text); }
+.ui-btn.danger { background: var(--danger); border-color: var(--danger); color: var(--text-inverse); }
+.ui-btn.sm { padding: 6px 12px; font-size: var(--fs-sm); }
+.ui-btn[disabled] { opacity: 0.5; }
+
+/* ---------- 状态 chip ---------- */
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+}
+.ui-chip.ok { background: var(--ok-bg); color: var(--ok); }
+.ui-chip.warn { background: var(--warn-bg); color: var(--warn); }
+.ui-chip.danger { background: var(--danger-bg); color: var(--danger); }
+.ui-chip.brand { background: var(--brand-weak); color: var(--brand-strong); }
+
+/* ---------- 输入 / 字段 ---------- */
+.ui-field { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ui-label { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 500; }
+.ui-input {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 11px 12px;
+  font-size: var(--fs-base);
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* ---------- 空状态 ---------- */
+.ui-empty { text-align: center; padding: 32px var(--sp-5); }
+.ui-empty-icon {
+  width: 46px; height: 46px; border-radius: var(--radius-pill);
+  background: var(--surface-2); color: var(--text-muted);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin: 0 auto var(--sp-3);
+}
+.ui-empty-text { font-size: var(--fs-base); color: var(--text-muted); }
+
+/* ---------- 合规提示条 ---------- */
+.ui-notice {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid var(--warn-bg);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: var(--fs-base);
+}

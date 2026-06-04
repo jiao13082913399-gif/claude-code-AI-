@@ -1,0 +1,100 @@
+# =============================================================
+# 宠物医生 AI 医助 - Docker Compose (MVP 第一版部署编排)
+#
+# 默认服务（docker compose up -d --build 即可启动）：
+#   - backend  : Express API，SQLite 存于命名卷 backend_data（开箱即用、与现有迁移一致）
+#   - frontend : Nginx 托管 H5 静态资源 + 反代 /api 到 backend
+#
+# 可选服务（生产数据库路径，profile=postgres）：
+#   - db       : PostgreSQL。启用见 README「切换 PostgreSQL」。
+#     注意：当前 prisma schema provider=sqlite、迁移为 SQLite 方言；
+#     切到 PG 需改 provider 并重新生成迁移（属后续任务，见 README）。
+#
+# 配置通过根目录 .env 注入（cp .env.docker.example .env）。
+# =============================================================
+
+services:
+  backend:
+    build:
+      context: ./backend
+    image: pet-ai-backend:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      API_PREFIX: /api
+      # SQLite 落在命名卷，避免覆盖镜像内的 prisma 迁移目录
+      DATABASE_URL: ${DATABASE_URL:-file:/data/app.db}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/data/storage}
+      STORAGE_SIGNED_URL_TTL: ${STORAGE_SIGNED_URL_TTL:-600}
+      JWT_SECRET: ${JWT_SECRET:-please_change_me_in_production}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      MAX_AUDIO_SIZE_MB: ${MAX_AUDIO_SIZE_MB:-100}
+      MAX_AUDIO_DURATION_SECONDS: ${MAX_AUDIO_DURATION_SECONDS:-3600}
+      TRANSCRIPTION_PROVIDER: ${TRANSCRIPTION_PROVIDER:-mock}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_DEFAULT_MODEL: ${LLM_DEFAULT_MODEL:-mock-model-v1}
+      WECHAT_APP_ID: ${WECHAT_APP_ID:-}
+      WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
+      # 同源部署由前端 Nginx 反代，无跨域；如分离部署改为前端域名
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      # 首次启动执行幂等 seed（创建 demo_doctor 测试账号）；设 false 关闭
+      RUN_SEED: ${RUN_SEED:-true}
+    volumes:
+      # 持久化：SQLite 库 (/data/app.db) + 上传音频/生成物 (/data/storage)。
+      # 备份即备份此卷（见 docs/deploy-staging.md）。
+      - backend_data:/data
+    # 日志走容器 stdout（morgan），用 json-file 驱动滚动保留，避免占满磁盘。
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+    expose:
+      - "3000"
+    # 如需直连后端调试，取消下面映射（默认仅经前端 Nginx 暴露）
+    # ports:
+    #   - "3000:3000"
+
+  frontend:
+    build:
+      context: ./frontend
+    image: pet-ai-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ---------------------------------------------------------
+  # 可选：生产 PostgreSQL（profile=postgres，默认不启动）
+  # 启用：docker compose --profile postgres up -d
+  # 切换步骤见 README「切换 PostgreSQL」（需改 prisma provider + 重生成迁移）
+  # ---------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-petai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-petai_password}
+      POSTGRES_DB: ${POSTGRES_DB:-pet_ai_assistant}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-petai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  backend_data:
+  postgres_data:

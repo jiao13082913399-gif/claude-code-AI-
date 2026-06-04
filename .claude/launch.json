@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend-h5",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:h5", "--workspace", "frontend"],
+      "port": 5173
+    },
+    {
+      "name": "backend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--workspace", "backend"],
+      "port": 3000
+    }
+  ]
+}
